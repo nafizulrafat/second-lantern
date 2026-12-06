@@ -657,7 +657,7 @@ async function chapterCard(cc) {
   G.mode = 'play'; G.card = null; await fadeTo(0, 3);
 }
 
-const PLACES = { goalundo: [166, 79], gopalganj: [99, 131], bandarban: [273, 159], rangamati: [248, 39], dhaka: [190, 72] };
+const PLACES = { goalundo: [76, 41], gopalganj: [77, 97], bandarban: [275, 125], rangamati: [257, 61], dhaka: [165, 72] };
 async function travel(tr) {
   await fadeTo(1, 3);
   G.mode = 'travel';
@@ -915,7 +915,7 @@ function drawTravelUI() {
   const K = GW / 320; // map pixels -> screen
   const P = p => [p[0] * K, p[1] * K];
   const names = { goalundo: 'গোয়ালন্দ', gopalganj: 'গোপালগঞ্জ', bandarban: 'বান্দরবান', rangamati: 'রাঙ্গামাটি' };
-  const offs = { goalundo: [10, -16], gopalganj: [10, -16], bandarban: [-74, -22], rangamati: [-82, -6] };
+  const offs = { goalundo: [12, -6], gopalganj: [12, -6], bandarban: [12, -6], rangamati: [12, -6] };
   for (const [k, p] of Object.entries(PLACES)) {
     if (!names[k]) continue;
     const [x, y] = P(p), [ox, oy] = offs[k], w = sctx.measureText ? 0 : 0;
@@ -943,7 +943,7 @@ function drawTravelUI() {
     const [tx, ty] = P(T.to);
     sctx.drawImage(im, 3 * 16, 16, 16, 16, tx - 7, ty - 26 + Math.sin(G.t * 4) * 1.5, 14, 14);
   }
-  if (T.showTicket && T.ticket) { drawTicket(T.ticket, 168, 196); txt('টিকিট খাতায় রাখা হলো', GW / 2, 252, 8, '#fff6e0', 'center'); }
+  if (T.showTicket && T.ticket) { drawTicket(T.ticket, 168, 206); txt('টিকিট খাতায় রাখা হলো', GW / 2, 258, 8, '#fff6e0', 'center'); }
 }
 function drawRide(ctx) {
   const R = G.rideS; R.t += 1 / 60;

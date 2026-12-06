@@ -16,7 +16,7 @@ const SHEETS = {
   // icons / fx / ui
   items_ch1: [16, 16], items_ch2: [16, 16], items_ch34: [16, 16], ui_travel_icons: [16, 16],
   fx_lights: [16, 16], fx_travel: [16, 16], ui_tickets: [96, 48], ui_dialog: [48, 48], ui_notebook: [240, 160],
-  ui_map: [320, 200], ui_bdmap: [320, 180], ui_dial: [32, 32],
+  ui_map: [320, 200], ui_bdmap: [480, 270], ui_dial: [32, 32],
   // props (4 per strip)
   props_ch1_a: [32, 32], props_ch1_b: [32, 32], props_ch1_c: [32, 32], props_ch1_office: [32, 32],
   props_ch2_a: [32, 32], props_ch2_b: [32, 32], props_ch2_room: [32, 32], props_ch2_office: [32, 32],
