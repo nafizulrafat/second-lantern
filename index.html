@@ -1,0 +1,45 @@
+<!DOCTYPE html>
+<html lang="bn">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<title>দ্বিতীয় লণ্ঠন — The Second Lantern</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+Bengali:wght@400;600&display=swap" rel="stylesheet">
+<style>
+  html, body { margin: 0; height: 100%; background: #07060f; overflow: hidden; touch-action: none; -webkit-user-select: none; user-select: none; }
+  body { display: flex; align-items: center; justify-content: center; font-family: "Noto Sans Bengali", "Nirmala UI", sans-serif; }
+  #screen { image-rendering: pixelated; image-rendering: crisp-edges; display: block; }
+  #touch { position: fixed; inset: 0; pointer-events: none; display: none; }
+  body.touch #touch { display: block; }
+  .pad { position: absolute; left: 18px; bottom: 18px; width: 150px; height: 150px; pointer-events: none; }
+  .btn { position: absolute; pointer-events: auto; background: rgba(40, 30, 80, 0.45); border: 2px solid rgba(247, 210, 122, 0.55);
+         color: #f7d27a; font: 600 18px "Noto Sans Bengali", sans-serif; display: flex; align-items: center; justify-content: center; border-radius: 12px; }
+  .btn.on { background: rgba(247, 210, 122, 0.45); color: #1a1030; }
+  .up { left: 50px; top: 0; width: 50px; height: 50px; } .down { left: 50px; bottom: 0; width: 50px; height: 50px; }
+  .left { left: 0; top: 50px; width: 50px; height: 50px; } .right { right: 0; top: 50px; width: 50px; height: 50px; }
+  .a { right: 24px; bottom: 50px; width: 68px; height: 68px; border-radius: 50%; }
+  .b { right: 104px; bottom: 22px; width: 52px; height: 52px; border-radius: 50%; font-size: 14px; }
+  .book { right: 24px; top: 18px; width: 64px; height: 36px; font-size: 14px; }
+</style>
+</head>
+<body>
+<canvas id="screen" width="960" height="540"></canvas>
+<div id="touch">
+  <div class="pad">
+    <div class="btn up" data-key="up">▲</div><div class="btn down" data-key="down">▼</div>
+    <div class="btn left" data-key="left">◀</div><div class="btn right" data-key="right">▶</div>
+  </div>
+  <div class="btn a" data-key="a">A</div>
+  <div class="btn b" data-key="b">ফিরে</div>
+  <div class="btn book" data-key="book">খাতা</div>
+</div>
+<script>
+  if ('ontouchstart' in window || navigator.maxTouchPoints > 0) document.body.classList.add('touch');
+</script>
+<script src="js/assets.js"></script>
+<script src="js/maps.js"></script>
+<script src="js/dialogue.js"></script>
+<script src="js/engine.js"></script>
+</body>
+</html>
