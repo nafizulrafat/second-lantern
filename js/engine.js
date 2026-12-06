@@ -13,14 +13,21 @@ const lightCv = document.createElement('canvas'); lightCv.width = GW; lightCv.he
 const lightCtx = lightCv.getContext('2d');
 let SCALE = 2, DPR = 1;
 
+const stage = document.getElementById('stage');
 function resize() {
   DPR = Math.max(1, Math.min(3, window.devicePixelRatio || 1));
-  const W = window.innerWidth, H = window.innerHeight;
-  SCALE = Math.max(1, Math.floor(Math.min(W / GW, H / GH)));
-  if (Math.min(W / GW, H / GH) < 1) SCALE = Math.min(W / GW, H / GH); // tiny phones: fit
-  screen.style.width = GW * SCALE + 'px'; screen.style.height = GH * SCALE + 'px';
+  const touch = document.body.classList.contains('touch');
+  const W = window.innerWidth, Hfull = window.innerHeight;
+  const portrait = Hfull > W;
+  let H = Hfull;
+  if (touch && portrait) { H = Math.min(Math.round(W * GH / GW), Math.round(Hfull * 0.6)); stage.style.height = H + 'px'; }
+  else stage.style.height = '';
+  const s = Math.min(W / GW, H / GH);
+  SCALE = (!touch && s >= 1) ? Math.floor(s) : s; // phones fill the screen, desktops keep crisp whole-number scaling
+  screen.style.width = Math.floor(GW * SCALE) + 'px'; screen.style.height = Math.floor(GH * SCALE) + 'px';
   screen.width = Math.round(GW * SCALE * DPR); screen.height = Math.round(GH * SCALE * DPR);
 }
+window.addEventListener('orientationchange', () => setTimeout(resize, 150));
 window.addEventListener('resize', resize); resize();
 
 // ---------------------------------------------------------------- assets
@@ -32,7 +39,7 @@ function loadAll(onProgress) {
     const im = new Image();
     im.onload = () => { IMG[n] = im; done++; onProgress && onProgress(done / names.length); res(); };
     im.onerror = () => { console.warn('missing asset', n); done++; res(); };
-    im.src = 'assets/' + n + '.png';
+    im.src = (window.EMBED && window.EMBED[n]) || ('assets/' + n + '.png');
   })));
 }
 function frame(ctx, sheet, i, x, y, flip = false, alpha = 1) {
@@ -65,14 +72,44 @@ window.addEventListener('keyup', e => { const k = KEYMAP[e.code]; if (k) keys[k]
 window.addEventListener('blur', () => { for (const k in keys) keys[k] = false; });
 function hit(k) { if (pressed[k]) { pressed[k] = false; return true; } return false; }
 function clearPressed() { for (const k in pressed) pressed[k] = false; }
-// touch buttons
+// touch buttons (pointer events: several fingers at once work)
 document.querySelectorAll('[data-key]').forEach(btn => {
   const k = btn.dataset.key;
-  const down = e => { e.preventDefault(); if (!keys[k]) pressed[k] = true; keys[k] = true; btn.classList.add('on'); };
+  const down = e => { e.preventDefault(); try { btn.setPointerCapture(e.pointerId); } catch (_) { } if (!keys[k]) pressed[k] = true; keys[k] = true; btn.classList.add('on'); };
   const up = e => { e.preventDefault(); keys[k] = false; btn.classList.remove('on'); };
-  btn.addEventListener('touchstart', down, { passive: false }); btn.addEventListener('touchend', up); btn.addEventListener('touchcancel', up);
-  btn.addEventListener('mousedown', down); btn.addEventListener('mouseup', up); btn.addEventListener('mouseleave', up);
+  btn.addEventListener('pointerdown', down); btn.addEventListener('pointerup', up); btn.addEventListener('pointercancel', up);
 });
+// analogue-style d-pad: drag a thumb anywhere on it, 8 directions
+(function () {
+  const pad = document.getElementById('dpad'), knob = document.getElementById('knob');
+  if (!pad) return;
+  let id = null;
+  const set = (k, v) => { if (v && !keys[k]) pressed[k] = true; keys[k] = v; };
+  const clear = () => { id = null; ['up', 'down', 'left', 'right'].forEach(k => keys[k] = false); knob.style.transform = ''; };
+  const move = e => {
+    const r = pad.getBoundingClientRect();
+    let dx = e.clientX - (r.left + r.width / 2), dy = e.clientY - (r.top + r.height / 2);
+    const len = Math.hypot(dx, dy), max = r.width * 0.32;
+    if (len > max) { dx *= max / len; dy *= max / len; }
+    knob.style.transform = `translate(${dx}px, ${dy}px)`;
+    const dead = r.width * 0.09, on = len > dead;
+    set('right', on && dx > len * 0.38); set('left', on && dx < -len * 0.38);
+    set('down', on && dy > len * 0.38); set('up', on && dy < -len * 0.38);
+  };
+  pad.addEventListener('pointerdown', e => { e.preventDefault(); id = e.pointerId; try { pad.setPointerCapture(id); } catch (_) { } move(e); });
+  pad.addEventListener('pointermove', e => { if (e.pointerId === id) move(e); });
+  pad.addEventListener('pointerup', e => { if (e.pointerId === id) clear(); });
+  pad.addEventListener('pointercancel', clear);
+  const fb = document.getElementById('fullBtn');
+  if (fb) fb.addEventListener('pointerdown', e => {
+    e.preventDefault();
+    const d = document, el = d.documentElement;
+    if (d.fullscreenElement || d.webkitFullscreenElement) (d.exitFullscreen || d.webkitExitFullscreen).call(d);
+    else (el.requestFullscreen || el.webkitRequestFullscreen || (() => {})).call(el);
+    setTimeout(resize, 300);
+  });
+  document.addEventListener('fullscreenchange', () => setTimeout(resize, 100));
+})();
 // tap on the screen = A (handy on phones for dialogue)
 screen.addEventListener('pointerdown', e => { if (e.pointerType !== 'mouse' || G.mode !== 'play') pressed.a = true; });
 
@@ -428,19 +465,20 @@ function drawLight(ctx) {
     const flick = 1 + Math.sin(G.t * 9) * 0.03 + Math.sin(G.t * 23) * 0.02;
     const lights = [];
     const p = G.player;
-    lights.push([p.x + (p.dir === 'left' ? -4 : p.dir === 'right' ? 4 : -3), p.y - 12, L.lamp * flick]);
-    for (const e of G.ents) if (e.light && !e.hidden) lights.push([e.x + (e.lx || 0), e.y - (e.ly || 16), e.light * flick]);
-    for (const l of G.map.lights || []) if (!l.cond || cond(l.cond)) lights.push([l[0] * TS, l[1] * TS, l[2] * flick]);
-    for (const o of G.orbs) lights.push([o.x, o.y, 46 + Math.sin(G.t * 2) * 6]);
-    for (const [x, y, r] of lights) {
+    lights.push([p.x + (p.dir === 'left' ? -4 : p.dir === 'right' ? 4 : -3), p.y - 12, L.lamp * flick, 1]);
+    for (const e of G.ents) if (e.light && !e.hidden) lights.push([e.x + (e.lx || 0), e.y - (e.ly || 16), e.light * flick, 0.55]);
+    for (const l of G.map.lights || []) if (!l.cond || cond(l.cond)) lights.push([l[0] * TS, l[1] * TS, l[2] * flick, 0.55]);
+    for (const o of G.orbs) lights.push([o.x, o.y, 46 + Math.sin(G.t * 2) * 6, 0.9]);
+    for (const [x, y, r, k] of lights) {
       const g = lc.createRadialGradient(x - cx, y - cy, 0, x - cx, y - cy, r);
-      g.addColorStop(0, 'rgba(0,0,0,1)'); g.addColorStop(0.5, 'rgba(0,0,0,0.75)'); g.addColorStop(1, 'rgba(0,0,0,0)');
+      g.addColorStop(0, `rgba(0,0,0,${k})`); g.addColorStop(0.5, `rgba(0,0,0,${0.75 * k})`); g.addColorStop(1, 'rgba(0,0,0,0)');
       lc.fillStyle = g; lc.fillRect(x - cx - r, y - cy - r, r * 2, r * 2);
     }
     ctx.drawImage(lightCv, 0, 0);
     // warm glow
     ctx.globalCompositeOperation = 'lighter';
-    for (const [x, y, r] of lights) {
+    for (const [x, y, r, k] of lights) {
+      if (k < 1 && currentLight() === 'dusk') continue;
       const g = ctx.createRadialGradient(x - cx, y - cy, 0, x - cx, y - cy, r * 0.55);
       g.addColorStop(0, 'rgba(255,170,70,0.12)'); g.addColorStop(1, 'rgba(255,170,70,0)');
       ctx.fillStyle = g; ctx.fillRect(x - cx - r, y - cy - r, r * 2, r * 2);
@@ -619,7 +657,7 @@ async function chapterCard(cc) {
   G.mode = 'play'; G.card = null; await fadeTo(0, 3);
 }
 
-const PLACES = { goalundo: [138, 70], gopalganj: [150, 140], bandarban: [262, 150], rangamati: [258, 102], dhaka: [168, 72] };
+const PLACES = { goalundo: [166, 79], gopalganj: [99, 131], bandarban: [273, 159], rangamati: [248, 39], dhaka: [190, 72] };
 async function travel(tr) {
   await fadeTo(1, 3);
   G.mode = 'travel';
@@ -761,7 +799,13 @@ function drawOldTicket(x, y) {
 // ---------------------------------------------------------------- main loop
 let last = performance.now();
 function loop(now) {
-  const dt = Math.min(0.05, (now - last) / 1000); last = now; G.t += dt;
+  const dt = Math.min(0.05, (now - last) / 1000); last = now;
+  if (!window.__manual) frameStep(dt);
+  requestAnimationFrame(loop);
+}
+window.__step = (dt) => frameStep(dt); // used by the trailer recorder for exact frames
+function frameStep(dt) {
+  G.t += dt;
   // fade
   if (G.fade !== G.fadeTarget) { const s = (G.fadeSpeed || 2.5) * dt; G.fade = G.fade < G.fadeTarget ? Math.min(G.fadeTarget, G.fade + s) : Math.max(G.fadeTarget, G.fade - s); }
   // A presses resolve script waits
@@ -780,7 +824,6 @@ function loop(now) {
   if (G.toast) { G.toast.t -= dt; if (G.toast.t <= 0) G.toast = null; }
 
   render();
-  requestAnimationFrame(loop);
 }
 
 function render() {
@@ -840,7 +883,7 @@ function drawUI() {
     sctx.globalAlpha = 1;
   }
   // corner hint
-  if (m === 'play' && !G.busy && G.state && G.t % 1 >= 0) {
+  if (m === 'play' && !G.busy && G.state && !window.__manual && !document.body.classList.contains('touch')) {
     sctx.globalAlpha = 0.75; txt('খাতা: N', GW - 6, GH - 12, 7, '#e8e0ff', 'right'); sctx.globalAlpha = 1;
   }
   if (m === 'dialog' && G.ui && G.ui.type === 'say') drawSay();
@@ -863,42 +906,44 @@ function drawSay() {
 }
 
 // travel map
-function drawTravelLow(ctx) { ctx.fillStyle = '#2b1d3a'; ctx.fillRect(0, 0, GW, GH); }
+function drawTravelLow(ctx) {
+  ctx.fillStyle = '#2b1d3a'; ctx.fillRect(0, 0, GW, GH);
+  if (IMG.ui_bdmap) ctx.drawImage(IMG.ui_bdmap, 0, 0, GW, GH);
+}
 function drawTravelUI() {
   const T = G.trav; T.t += 1 / 60;
-  const mx = 80, my = 35;
-  if (IMG.ui_map) sctx.drawImage(IMG.ui_map, mx, my, 320, 200);
-  // rough rivers
-  sctx.strokeStyle = 'rgba(70,110,150,0.55)'; sctx.lineWidth = 3;
-  sctx.beginPath(); sctx.moveTo(mx + 40, my + 40); sctx.quadraticCurveTo(mx + 130, my + 60, mx + 150, my + 120); sctx.quadraticCurveTo(mx + 165, my + 170, mx + 175, my + 195); sctx.stroke();
-  sctx.beginPath(); sctx.moveTo(mx + 120, my + 20); sctx.quadraticCurveTo(mx + 160, my + 70, mx + 150, my + 120); sctx.stroke();
-  sctx.lineWidth = 1;
-  // places
+  const K = GW / 320; // map pixels -> screen
+  const P = p => [p[0] * K, p[1] * K];
+  const names = { goalundo: 'গোয়ালন্দ', gopalganj: 'গোপালগঞ্জ', bandarban: 'বান্দরবান', rangamati: 'রাঙ্গামাটি' };
+  const offs = { goalundo: [10, -16], gopalganj: [10, -16], bandarban: [-74, -22], rangamati: [-82, -6] };
   for (const [k, p] of Object.entries(PLACES)) {
-    if (k === 'dhaka') continue;
-    sctx.fillStyle = '#6b3a20'; sctx.fillRect(mx + p[0] - 2, my + p[1] - 2, 5, 5);
-    txt({ goalundo: 'গোয়ালন্দ', gopalganj: 'গোপালগঞ্জ', bandarban: 'বান্দরবান', rangamati: 'রাঙ্গামাটি' }[k], mx + p[0] + 6, my + p[1] - 6, 8, '#4a2c1a', 'left', false);
+    if (!names[k]) continue;
+    const [x, y] = P(p), [ox, oy] = offs[k], w = sctx.measureText ? 0 : 0;
+    sctx.font = `9px ${FONT}`; const tw = sctx.measureText(names[k]).width;
+    sctx.fillStyle = 'rgba(40,24,12,0.72)'; sctx.fillRect(x + ox - 3, y + oy - 1, tw + 6, 13);
+    txt(names[k], x + ox, y + oy, 9, '#fff3d6', 'left', false);
   }
-  // past routes (dashed)
   const pts = [T.from]; if (T.via) pts.push(T.via); pts.push(T.to);
-  const k = Math.min(1, T.t / 3);
-  sctx.strokeStyle = '#a3311f'; sctx.setLineDash([4, 3]); sctx.lineWidth = 1.5;
+  const total = pts.length - 1, prog = Math.min(1, T.t / 3) * total;
+  sctx.strokeStyle = '#b3261e'; sctx.setLineDash([5, 4]); sctx.lineWidth = 2.2; sctx.lineCap = 'round';
   sctx.beginPath();
-  const total = pts.length - 1, prog = k * total;
-  sctx.moveTo(mx + pts[0][0], my + pts[0][1]);
-  let cur = pts[0];
+  let cur = P(pts[0]); sctx.moveTo(cur[0], cur[1]);
   for (let i = 0; i < total; i++) {
-    const a = pts[i], b = pts[i + 1], f = Math.max(0, Math.min(1, prog - i));
+    const a = P(pts[i]), b = P(pts[i + 1]), f = Math.max(0, Math.min(1, prog - i));
     if (f <= 0) break;
     cur = [a[0] + (b[0] - a[0]) * f, a[1] + (b[1] - a[1]) * f];
-    sctx.lineTo(mx + cur[0], my + cur[1]);
+    sctx.lineTo(cur[0], cur[1]);
   }
   sctx.stroke(); sctx.setLineDash([]); sctx.lineWidth = 1;
   const seg = Math.min(total - 1, Math.floor(prog));
   const ic = T.icons[Math.min(seg, T.icons.length - 1)];
-  if (IMG.ui_travel_icons) sctx.drawImage(IMG.ui_travel_icons, (ic % 4) * 16, Math.floor(ic / 4) * 16, 16, 16, mx + cur[0] - 12, my + cur[1] - 22, 24, 24);
-  if (IMG.ui_travel_icons) sctx.drawImage(IMG.ui_travel_icons, 3 * 16, 16, 16, 16, mx + T.to[0] - 6, my + T.to[1] - 16 + Math.sin(G.t * 4) * 1.5, 12, 12);
-  if (T.showTicket && T.ticket) { drawTicket(T.ticket, 168, 198); txt('টিকিট খাতায় রাখা হলো', GW / 2, 254, 8, '#fff6e0', 'center'); }
+  const im = IMG.ui_travel_icons;
+  if (im) {
+    sctx.drawImage(im, (ic % 4) * 16, Math.floor(ic / 4) * 16, 16, 16, cur[0] - 14, cur[1] - 26, 28, 28);
+    const [tx, ty] = P(T.to);
+    sctx.drawImage(im, 3 * 16, 16, 16, 16, tx - 7, ty - 26 + Math.sin(G.t * 4) * 1.5, 14, 14);
+  }
+  if (T.showTicket && T.ticket) { drawTicket(T.ticket, 168, 196); txt('টিকিট খাতায় রাখা হলো', GW / 2, 252, 8, '#fff6e0', 'center'); }
 }
 function drawRide(ctx) {
   const R = G.rideS; R.t += 1 / 60;
